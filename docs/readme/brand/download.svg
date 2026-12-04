@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="323" height="44" viewBox="0 0 323 44" role="img" aria-label="Download GoblinIntel v0.1.0">
+  <title>Download GoblinIntel v0.1.0</title>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8A241D"/>
+      <stop offset="100%" stop-color="#5B1410"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="321" height="42" rx="6" fill="url(#g)" stroke="#D4A234" stroke-width="1.5"/>
+  <path d="M28 14v11m0 0l-5-5m5 5l5-5M20 29h16" stroke="#FFD100" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="173" y="27" text-anchor="middle" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#FFD100" letter-spacing="0.3">Download GoblinIntel v0.1.0</text>
+</svg>
