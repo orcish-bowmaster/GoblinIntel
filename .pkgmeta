@@ -1,0 +1,12 @@
+package-as: GoblinIntel
+enable-nolib-creation: no
+license-output: LICENSE
+
+move-folders:
+  GoblinIntel/GoblinIntel: GoblinIntel
+
+ignore:
+  - .github
+  - .gitignore
+  - docs
+  - README.md

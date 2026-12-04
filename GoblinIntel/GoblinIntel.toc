@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: GoblinIntel
+## Notes: Open-world mob bestiary and TTK / Opener & Spell-Set log for WoW Forever. /gintel
+## IconTexture: Interface\AddOns\GoblinIntel\Media\GoblinIntel
+## Version: 0.1.0
+## Author: orcish-bowmaster
+## X-Part-Of: GoblinWorks
+## Category: Combat
+## SavedVariables: GoblinIntelDB
+## AddonCompartmentFunc: GoblinIntel_OnAddonCompartmentClick
+
+Core.lua
+Tracker.lua
+UI.lua
+LiveBar.lua
