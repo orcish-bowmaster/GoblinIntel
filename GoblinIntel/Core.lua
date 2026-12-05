@@ -71,7 +71,101 @@ function Core.DB()
     if type(GoblinIntelDB.mobOrder) ~= "table" then
         GoblinIntelDB.mobOrder = {}
     end
+    if type(GoblinIntelDB.altsRested) ~= "table" then
+        GoblinIntelDB.altsRested = {}
+    end
+    if type(GoblinIntelDB.altsRestedOrder) ~= "table" then
+        GoblinIntelDB.altsRestedOrder = {}
+    end
     return GoblinIntelDB
+end
+
+function Core.GetCurrentCharKey()
+    local nm = (type(UnitName) == "function" and UnitName("player")) or "Player"
+    if ns.IsSecret(nm) or type(nm) ~= "string" then nm = "Player" end
+    local realm = (type(GetNormalizedRealmName) == "function" and GetNormalizedRealmName())
+        or (type(GetRealmName) == "function" and GetRealmName()) or "Realm"
+    if ns.IsSecret(realm) or type(realm) ~= "string" then realm = "Realm" end
+    return nm .. "-" .. realm, nm, realm
+end
+
+function Core.UpdateCurrentAltRested()
+    local db = Core.DB()
+    local key, nm, realm = Core.GetCurrentCharKey()
+    local lv = (type(UnitLevel) == "function" and UnitLevel("player")) or 0
+    local curXP = (type(UnitXP) == "function" and UnitXP("player")) or 0
+    local maxXP = (type(UnitXPMax) == "function" and UnitXPMax("player")) or 0
+    local restedXP = (type(GetXPExhaustion) == "function" and GetXPExhaustion()) or 0
+    local isResting = (type(IsResting) == "function" and IsResting()) and true or false
+    local _, cls = UnitClass("player")
+    if ns.IsSecret(lv) or type(lv) ~= "number" then lv = 0 end
+    if ns.IsSecret(curXP) or type(curXP) ~= "number" then curXP = 0 end
+    if ns.IsSecret(maxXP) or type(maxXP) ~= "number" then maxXP = 0 end
+    if ns.IsSecret(restedXP) or type(restedXP) ~= "number" then restedXP = 0 end
+    if ns.IsSecret(cls) or type(cls) ~= "string" then cls = "WARRIOR" end
+
+    if not db.altsRested[key] then
+        db.altsRestedOrder[#db.altsRestedOrder + 1] = key
+    end
+    db.altsRested[key] = {
+        key = key,
+        name = nm,
+        realm = realm,
+        classFile = cls,
+        level = lv,
+        curXP = curXP,
+        maxXP = maxXP,
+        restedXP = restedXP,
+        isResting = isResting,
+        ts = (type(GetServerTime) == "function" and GetServerTime()) or time(),
+    }
+end
+
+function Core.GetAltRestedList()
+    Core.UpdateCurrentAltRested()
+    local db = Core.DB()
+    local curKey = Core.GetCurrentCharKey()
+    local now = (type(GetServerTime) == "function" and GetServerTime()) or time()
+    local out = {}
+    for i = 1, #db.altsRestedOrder do
+        local k = db.altsRestedOrder[i]
+        local r = db.altsRested[k]
+        if r and type(r) == "table" then
+            local maxXP = math.max(0, tonumber(r.maxXP) or 0)
+            local curXP = math.max(0, tonumber(r.curXP) or 0)
+            local baseRest = math.max(0, tonumber(r.restedXP) or 0)
+            local estRest = baseRest
+            if k ~= curKey and maxXP > 0 and (r.ts or 0) > 0 and now > r.ts then
+                local hrs = (now - r.ts) / 3600
+                local ratePerHr = r.isResting and (0.05 / 8) or (0.0125 / 8)
+                estRest = math.min(maxXP * 1.5, baseRest + (maxXP * ratePerHr * hrs))
+            end
+            local restPct = (maxXP > 0) and math.min(150, math.floor((estRest / maxXP) * 100 + 0.5)) or 0
+            local xpPct = (maxXP > 0) and math.min(100, math.floor((curXP / maxXP) * 100 + 0.5)) or 0
+            out[#out + 1] = {
+                key = k,
+                name = r.name or k,
+                realm = r.realm or "",
+                classFile = r.classFile or "WARRIOR",
+                level = r.level or 0,
+                curXP = curXP,
+                maxXP = maxXP,
+                xpPct = xpPct,
+                estRestedXP = math.floor(estRest + 0.5),
+                restedPct = restPct,
+                isResting = r.isResting and true or false,
+                isCurrent = (k == curKey),
+                isCapped = (restPct >= 150),
+            }
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.restedPct ~= b.restedPct then
+            return a.restedPct > b.restedPct
+        end
+        return (a.level or 0) > (b.level or 0)
+    end)
+    return out
 end
 
 -- Parse NPC ID from Creature/Vehicle GUID safely (guarded against secret values)
@@ -303,13 +397,21 @@ end
 local ef = CreateFrame("Frame")
 ef:RegisterEvent("ADDON_LOADED")
 ef:RegisterEvent("PLAYER_LOGIN")
+ef:RegisterEvent("PLAYER_XP_UPDATE")
+ef:RegisterEvent("UPDATE_EXHAUSTION")
+ef:RegisterEvent("PLAYER_UPDATE_RESTING")
+ef:RegisterEvent("PLAYER_LEVEL_UP")
+ef:RegisterEvent("PLAYER_LOGOUT")
 ef:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" and arg1 == addonName then
         Core.DB()
     elseif event == "PLAYER_LOGIN" then
+        Core.UpdateCurrentAltRested()
         if ns.Tracker and ns.Tracker.Init then ns.Tracker.Init() end
         if ns.UI and ns.UI.Init then ns.UI.Init() end
         if ns.LiveBar and ns.LiveBar.Init then ns.LiveBar.Init() end
+    else
+        Core.UpdateCurrentAltRested()
     end
 end)
 
@@ -324,6 +426,8 @@ SlashCmdList.GOBLININTEL = function(msg)
         if ns.LiveBar and ns.LiveBar.Toggle then ns.LiveBar.Toggle() end
     elseif cmd == "bestiary" or cmd == "ui" then
         if ns.UI and ns.UI.ToggleBestiary then ns.UI.ToggleBestiary() end
+    elseif cmd == "alts" or cmd == "rested" then
+        if ns.LiveBar and ns.LiveBar.ToggleAltsPopup then ns.LiveBar.ToggleAltsPopup() end
     elseif cmd == "lock" then
         if ns.LiveBar and ns.LiveBar.SetLocked then ns.LiveBar.SetLocked(true) end
     elseif cmd == "unlock" then
@@ -353,7 +457,7 @@ SlashCmdList.GOBLININTEL = function(msg)
         end
         ns.Print("Bestiary and combat bar history cleared.")
     else
-        ns.Print("Commands: /gintel (bar), /gintel bestiary, /gintel lock, /gintel unlock, /gintel reset, /gintel clear")
+        ns.Print("Commands: /gintel (bar), /gintel bestiary, /gintel alts, /gintel lock, /gintel unlock, /gintel reset, /gintel clear")
     end
 end
 

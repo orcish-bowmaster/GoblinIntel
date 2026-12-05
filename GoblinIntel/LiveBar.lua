@@ -746,6 +746,33 @@ local function BuildLiveBar()
     gapBar, gapLeftFs, gapRightFs = MakeMeterBar(19, 175)
     xpBar, xpLeftFs, xpRightFs = MakeMeterBar(19, 210)
     xpBar:SetStatusBarColor(0.56, 0.28, 0.76, 0.78)
+    xpBar:EnableMouse(true)
+    xpBar:SetScript("OnMouseUp", function()
+        LiveBar.ToggleAltsPopup()
+    end)
+    xpBar:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine("Account-Wide Rested XP", 1, 0.82, 0)
+        local alts = Core.GetAltRestedList()
+        for i = 1, math.min(#alts, 10) do
+            local a = alts[i]
+            local r, g, b = 0.85, 0.85, 0.85
+            if C_ClassColor and C_ClassColor.GetClassColor and a.classFile then
+                local c = C_ClassColor.GetClassColor(a.classFile)
+                if c then r, g, b = c.r, c.g, c.b end
+            end
+            local tag = a.isCapped and "|cff88ee88150% CAPPED|r" or string.format("|cff66bbff%d%% rested|r", a.restedPct)
+            local inn = a.isResting and " (Inn)" or ""
+            GameTooltip:AddDoubleLine(
+                string.format("Lv%d %s%s", a.level, a.name, a.isCurrent and " *" or ""),
+                string.format("%d%% XP  %s%s", a.xpPct, tag, inn),
+                r, g, b, 0.9, 0.9, 0.9
+            )
+        end
+        GameTooltip:AddLine("Click to open /gintel alts", 0.65, 0.65, 0.65)
+        GameTooltip:Show()
+    end)
+    xpBar:SetScript("OnLeave", function() GameTooltip:Hide() end)
     xpBar:Hide()
 
     histDivider = barFrame:CreateTexture(nil, "ARTWORK")
@@ -975,4 +1002,112 @@ function LiveBar.Init()
             FinalizeFight()
         end
     end)
+end
+
+-- ---- Account-Wide Rested XP Popup (/gintel alts) ----
+
+local altsPopup
+local altRows = {}
+local MAX_ALT_ROWS = 12
+
+function LiveBar.RefreshAltsPopup()
+    if not altsPopup or not altsPopup:IsShown() then return end
+    local alts = Core.GetAltRestedList()
+    for i = 1, MAX_ALT_ROWS do
+        local r = altRows[i]
+        local a = alts[i]
+        if a then
+            local cr, cg, cb = 0.85, 0.85, 0.85
+            if C_ClassColor and C_ClassColor.GetClassColor and a.classFile then
+                local c = C_ClassColor.GetClassColor(a.classFile)
+                if c then cr, cg, cb = c.r, c.g, c.b end
+            end
+            r.bar:SetMinMaxValues(0, 150)
+            r.bar:SetValue(math.min(150, a.restedPct or 0))
+            if a.isCapped then
+                r.bar:SetStatusBarColor(0.22, 0.72, 0.36, 0.82)
+            else
+                r.bar:SetStatusBarColor(0.22, 0.52, 0.88, 0.78)
+            end
+            r.leftFs:SetTextColor(cr, cg, cb, 1)
+            local star = a.isCurrent and " *" or ""
+            r.leftFs:SetText(string.format("Lv%d %s%s  |cff9a9488(%d%% XP)|r", a.level, a.name, star, a.xpPct))
+            local statusStr = a.isCapped and "|cff88ee88150% CAPPED|r" or string.format("%d%% rested%s", a.restedPct, a.isResting and " (Inn)" or "")
+            r.rightFs:SetText(statusStr)
+            r.bar:Show()
+        else
+            r.bar:Hide()
+        end
+    end
+    local shownCount = math.max(1, math.min(#alts, MAX_ALT_ROWS))
+    altsPopup:SetHeight(56 + shownCount * 24)
+end
+
+function LiveBar.ToggleAltsPopup()
+    if not altsPopup then
+        altsPopup = CreateFrame("Frame", "GoblinIntelAltsPopup", UIParent, "BackdropTemplate")
+        altsPopup:SetSize(380, 160)
+        altsPopup:SetPoint("CENTER")
+        altsPopup:SetFrameStrata("HIGH")
+        altsPopup:SetBackdrop({
+            bgFile = FLAT_TEX,
+            edgeFile = FLAT_TEX,
+            edgeSize = 1,
+        })
+        altsPopup:SetBackdropColor(0.06, 0.055, 0.048, 0.96)
+        altsPopup:SetBackdropBorderColor(0.48, 0.38, 0.22, 0.98)
+        altsPopup:EnableMouse(true)
+        altsPopup:SetMovable(true)
+        altsPopup:RegisterForDrag("LeftButton")
+        altsPopup:SetScript("OnDragStart", altsPopup.StartMoving)
+        altsPopup:SetScript("OnDragStop", altsPopup.StopMovingOrSizing)
+
+        local title = altsPopup:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOPLEFT", 12, -10)
+        title:SetText("|cffffd100GoblinIntel|r  |cff9f9480Account Rested XP (Est. Offline)|r")
+
+        local closeBtn = CreateFrame("Button", nil, altsPopup, "BackdropTemplate")
+        closeBtn:SetSize(22, 20)
+        closeBtn:SetPoint("TOPRIGHT", -8, -8)
+        closeBtn:SetBackdrop({ bgFile = FLAT_TEX, edgeFile = FLAT_TEX, edgeSize = 1 })
+        closeBtn:SetBackdropColor(0.18, 0.14, 0.11, 0.95)
+        closeBtn:SetBackdropBorderColor(0.45, 0.36, 0.20, 0.95)
+        local cFs = closeBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        cFs:SetPoint("CENTER", 0, 0)
+        cFs:SetText("X")
+        closeBtn:SetScript("OnClick", function() altsPopup:Hide() end)
+
+        for i = 1, MAX_ALT_ROWS do
+            local sb = CreateFrame("StatusBar", nil, altsPopup)
+            sb:SetSize(356, 20)
+            sb:SetPoint("TOPLEFT", 12, -36 - (i - 1) * 24)
+            sb:SetStatusBarTexture(BAR_TEX)
+            local bg = sb:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints()
+            bg:SetColorTexture(0.08, 0.08, 0.10, 0.85)
+
+            local lfs = sb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            lfs:SetPoint("LEFT", 6, 0)
+            lfs:SetWidth(215)
+            lfs:SetJustifyH("LEFT")
+            lfs:SetWordWrap(false)
+            ApplyOutline(lfs, 11)
+
+            local rfs = sb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rfs:SetPoint("RIGHT", -6, 0)
+            rfs:SetJustifyH("RIGHT")
+            ApplyOutline(rfs, 11)
+
+            sb:Hide()
+            altRows[i] = { bar = sb, leftFs = lfs, rightFs = rfs }
+        end
+        altsPopup:Hide()
+    end
+
+    if altsPopup:IsShown() then
+        altsPopup:Hide()
+    else
+        altsPopup:Show()
+        LiveBar.RefreshAltsPopup()
+    end
 end
