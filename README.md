@@ -38,7 +38,7 @@ Think of **GoblinIntel** like a tiny instant-replay camera sitting in the corner
 | | | |
 |---|---|---|
 | **Visual Spell Sequence** displays real `24x24` WoW spell icons in exact cast order, with red borders on casts after a gap and cyan borders for pet casts | **Live Damage & Resource Spent** tracks your damage + pet damage via native `C_DamageMeter` and exact Mana/Rage/Energy spent via `C_Spell.GetSpellPowerCost` | **Idle vs. Move Gap Monitor** separates standing still doing nothing (`IDLE GAP!`) from moving without hitting instants (`Move Gap`) |
-| **Smart Activity Detection** never falsely flags casting, channeling (*Drain Life*), wanding, or melee auto-attacking as a gap, and ignores pet skills | **Rested-Aware XP Timer** calculates how many mobs and roughly how long until your next level, accounting for when Rested XP runs out | **Clickable Last 5 Kills + Bestiary** lets you click any of your last 5 kills to inspect its full icon sequence, plus `/gintel bestiary` for long-term logs |
+| **Smart Activity Detection** never falsely flags casting, channeling (*Drain Life*), wanding, or melee auto-attacking as a gap, and ignores pet skills | **Rested-Aware XP & Alt Tracker** estimates mobs/time to next level AND tracks Rested XP across all your alts with live offline estimation (`/gintel alts`) | **Clickable Last 5 Kills + Bestiary** lets you click any of your last 5 kills to inspect its full icon sequence, plus `/gintel bestiary` for long-term logs |
 
 ## What it does in plain English
 
@@ -48,7 +48,7 @@ When you install GoblinIntel, a sleek translucent bar appears in the bottom-righ
 2. **Damage + Mana Bar:** Class-colored bar showing your damage, DPS, and exact Mana/Rage/Energy/Focus spent. (A cyan **Pet Bar** appears automatically if your pet deals damage.)
 3. **Spell Icon Strip:** Shows every spell you cast during the fight from left to right. Hover any icon to see the spell name, exact timestamp (`+2.4s`), mana cost, and whether you paused before casting it.
 4. **Action Pace Bar:** Stays green while you are actively fighting, turns purple for **Move Gaps**, and flashes red for **Idle Gaps**.
-5. **Next-Level Bar:** Shows roughly how many more of that mob you need and how long it will take to level up.
+5. **Next-Level & Account Rested Bar:** Shows roughly how many more of that mob you need and how long it will take to level up. Hover it to see every alt's live Rested XP %, or click it to open `/gintel alts`.
 6. **Last 5 Kills:** Click any of your last 5 kills to load that fight's full spell icon strip, TTK, damage, mana spent, and gaps into the top view.
 
 ## Idle gaps vs. Move gaps
@@ -65,6 +65,7 @@ Hover any kill in your Last 5 list to see both numbers side by side (`Idle Gap: 
 
 If you have **Rested XP**, GoblinIntel checks `GetXPExhaustion()` so it does not fool you with an overly optimistic 2x estimate:
 - It applies the 2x rested XP rate **only** up to your remaining rested XP, then switches to **1x base XP** for the rest of the level (tagging `+145R XP` while rested).
+- **Account-Wide Alt Rested Tracker (`/gintel alts`):** Automatically saves each character's level, XP %, rested XP, and whether they logged out in an inn. While you play another character, GoblinIntel estimates offline rested gain live (`+5%` per 8 hours in an inn, `+1.25%` per 8 hours outside, capped at `150%`) and highlights alts that hit **`150% CAPPED`** right at the top. Hover the XP bar for a quick tooltip or click it to open the full alt list.
 
 ## Open-world bestiary
 
@@ -105,6 +106,7 @@ Built and tested for **World of Warcraft Forever `1.60.1` (`## Interface: 16001`
 |---|---|
 | `/gintel` or `/goblinintel` | Show or hide the World Combat Bar |
 | `/gintel bestiary` | Open the full Bestiary & Opener Log window |
+| `/gintel alts` or `/gintel rested` | Open the Account-Wide Rested XP tracker window |
 | `/gintel lock` / `/gintel unlock` | Lock or unlock dragging on the World Combat Bar |
 | `/gintel reset` | Clear the Last 5 Kills list |
 | `/gintel card` | Toggle the Target Mini-Card |
